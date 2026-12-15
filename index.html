@@ -7,9 +7,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>No&euml;l 26</title>
 <meta name="description" content="Play Noel '26, a Christmas Eve puzzle storybook: trim the tree, pack the sleigh, slide the rooftops, and track Santa live from the North Star Observatory.">
+<link rel="icon" href="./noel-tab.svg" type="image/svg+xml">
 <style>
   html, body { margin:0; padding:0; height:100%; background:#0B0F1E; overflow:hidden; }
   canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; outline:none; }
+  #boot { position:fixed; inset:0; z-index:60; display:grid; place-content:center; gap:14px; text-align:center; background:#0B0F1E; color:#FFF1D1; font-family:"Noel Lora",Georgia,serif; }
+  #boot[hidden] { display:none; }
+  #boot strong { font-weight:400; font-size:clamp(34px,8vw,52px); }
+  #boot span { font:15px "Noel DM Sans",sans-serif; }
   #err { display:none; position:fixed; inset:0; z-index:10; flex-direction:column;
     align-items:center; justify-content:center; gap:16px; background:#0B0F1E;
     color:#FFB0B0; font-family:Georgia,'Times New Roman',serif; font-size:15px;
@@ -47,6 +52,7 @@
 <small role="status" id="feedback"></small>
 </form>
 </section>
+<div id="boot" hidden role="status"><strong>No&euml;l 26</strong><span>Loading the game&hellip;</span></div>
 <canvas id="game" width="1200" height="760" tabindex="0"></canvas>
 <div id="err"><div id="errMsg"></div><button onclick="location.reload()">RELOAD</button></div>
 
@@ -62,6 +68,7 @@ function startGame(gameBlob) {
 
   function fail(msg) {
     if (loaded) return;
+    boot.hidden = true;
     errMsg.textContent = msg;
     errBox.style.display = "flex";
   }
@@ -101,16 +108,41 @@ function startGame(gameBlob) {
         onLoad: function () {
           loaded = true;
           performance.mark("noel-ready"); window.__noelReady = true; URL.revokeObjectURL(gameBlob);
-          r.resizeDrawingSurfaceToCanvas();
-          canvas.focus({ preventScroll: true });
+          resizeNoelCanvas();
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              boot.hidden = true;
+              errBox.style.display = "none";
+              canvas.focus({ preventScroll: true });
+            });
+          });
         },
         onLoadError: function (e) {
           fail("The game failed to load inside Rive" + (e && e.message ? ": " + e.message : "."));
         }
       });
+      // Preserve native pixel density; don't reset WebGL for duplicate size events.
+      var lastCanvasSize = null;
+      var canvasResizePending = false;
+      function resizeNoelCanvas() {
+        var bounds = canvas.getBoundingClientRect();
+        var size = [bounds.width, bounds.height, window.devicePixelRatio || 1];
+        if (size[0] <= 0 || size[1] <= 0) return;
+        if (lastCanvasSize && size.every(function(value, i) { return value === lastCanvasSize[i]; })) return;
+        r.resizeDrawingSurfaceToCanvas(size[2]);
+        lastCanvasSize = size;
+      }
+      function queueCanvasResize() {
+        if (canvasResizePending) return;
+        canvasResizePending = true;
+        requestAnimationFrame(function () {
+          canvasResizePending = false;
+          resizeNoelCanvas();
+        });
+      }
       window.__noel = r;
       window.__noelReady = false;
-      window.addEventListener("resize", function () { r.resizeDrawingSurfaceToCanvas(); });
+      window.addEventListener("resize", queueCanvasResize);
       canvas.addEventListener("pointerdown", function () { canvas.focus({ preventScroll: true }); });
     }).catch(function (e) {
       fail("The game engine could not initialize" + (e && e && e.message ? ": " + e.message : "."));
@@ -119,21 +151,21 @@ function startGame(gameBlob) {
     fail("The game failed to start" + (e && e.message ? ": " + e.message : "."));
   }
 }
-const gate=document.querySelector("#gate"), form=document.querySelector("#unlock"), pw=document.querySelector("#pw"), feedback=document.querySelector("#feedback"), button=form.querySelector("button");
+const gate=document.querySelector("#gate"), form=document.querySelector("#unlock"), pw=document.querySelector("#pw"), feedback=document.querySelector("#feedback"), button=form.querySelector("button"), boot=document.querySelector("#boot");
 let sealed;
 function loadEngine(){return new Promise((resolve,reject)=>{const s=document.createElement("script");s.crossOrigin="anonymous";s.src="https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.55.1/rive.js";s.onload=resolve;s.onerror=reject;document.head.append(s);});}
 form.addEventListener("submit", async (event)=>{
-  event.preventDefault();const password=pw.value.trim();pw.value="";button.disabled=true;feedback.textContent="Unlocking the game…";
+  event.preventDefault();const password=pw.value.trim();pw.value="";button.disabled=true;feedback.textContent="";boot.hidden=false;
   let stage="download";
   try {
-    if(!sealed){const response=await fetch("./review.enc?v=reward-polish");if(!response.ok)throw Error();sealed=new Uint8Array(await response.arrayBuffer());}
+    if(!sealed){const response=await fetch("./review.enc?v=mobile-qa-20261216");if(!response.ok)throw Error();sealed=new Uint8Array(await response.arrayBuffer());}
     stage="password";
     const raw=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
     const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:sealed.slice(0,16),iterations:600000,hash:"SHA-256"},raw,{name:"AES-GCM",length:256},false,["decrypt"]);
     const result=await crypto.subtle.decrypt({name:"AES-GCM",iv:sealed.slice(16,28)},key,sealed.subarray(28));
     stage="runtime";if(!window.rive)await loadEngine();gate.hidden=true;
     startGame(URL.createObjectURL(new Blob([result],{type:"application/octet-stream"})));
-  } catch(e) {feedback.textContent=stage==="password"?"That password didn’t unlock the game. Try again.":"The preview could not load. Check your connection and try again.";pw.focus();}
+  } catch(e) {boot.hidden=true;feedback.textContent=stage==="password"?"That password didn’t unlock the game. Try again.":"The preview could not load. Check your connection and try again.";pw.focus();}
   finally {button.disabled=false;}
 });
 </script>
