@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Noël ’26 | Private Review</title>
+<meta name="description" content="Play Noel '26, a Christmas Eve puzzle storybook: trim the tree, pack the sleigh, slide the rooftops, and track Santa live from the North Star Observatory.">
+<style>
+  html, body { margin:0; padding:0; height:100%; background:#0B0F1E; overflow:hidden; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; outline:none; }
+  #err { display:none; position:fixed; inset:0; z-index:10; flex-direction:column;
+    align-items:center; justify-content:center; gap:16px; background:#0B0F1E;
+    color:#FFB0B0; font-family:Georgia,'Times New Roman',serif; font-size:15px;
+    letter-spacing:.04em; text-align:center; padding:24px; line-height:1.7; }
+  #err button { background:#D02032; color:#FFF6DE; border:1px solid #F5D478; border-radius:8px;
+    padding:11px 26px; font-size:14px; letter-spacing:.12em; cursor:pointer; font-family:inherit; }
+</style>
+</head>
+<body><style>#gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 0%,#22394b,#0b0f1e 70%);color:#fff0d2;font-family:system-ui,sans-serif}#gate[hidden]{display:none}#gate form{width:min(100%,420px);box-sizing:border-box;padding:32px;background:#172b36;border:1px solid #dcb572;border-radius:18px;box-shadow:0 15px 50px #05080d;display:grid;gap:14px}#gate h1{font:42px Georgia,serif;margin:.1em 0}#gate p,#gate label{margin:0;font-size:16px}#gate input,#gate button{font:inherit;border-radius:8px;padding:12px;border:1px solid #dcb572}#gate input{background:#0b1620;color:#fff0d2}#gate button{background:#e7bc7b;color:#291c10;font-weight:700;cursor:pointer}#gate small{color:#f1d8ab;min-height:20px}</style><section id="gate"><form id="unlock"><p>PRIVATE PLAYTEST</p><h1>Noël ’26</h1><p>Enter the review password to play in your browser. No Rive account required.</p><label for="pw">Review password</label><input id="pw" required type="password" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit">Open the game</button><small role="status" id="feedback"></small></form></section>
+<canvas id="game" width="1200" height="760" tabindex="0"></canvas>
+<div id="err"><div id="errMsg"></div><button onclick="location.reload()">RELOAD</button></div>
+
+
+<script>
+function startGame(gameBlob) {
+  "use strict";
+  var CDN = "https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.55.1/";
+  var canvas = document.getElementById("game");
+  var errBox = document.getElementById("err");
+  var errMsg = document.getElementById("errMsg");
+  var loaded = false;
+
+  function fail(msg) {
+    if (loaded) return;
+    errMsg.textContent = msg;
+    errBox.style.display = "flex";
+  }
+
+  if (typeof rive === "undefined") {
+    fail("The Rive runtime could not be loaded from the CDN. Check your network and reload.");
+    return;
+  }
+
+  // Pin every WASM fetch to jsDelivr. The runtime defaults to unpkg, which
+  // can stall silently on some networks and hang the boot forever.
+  try {
+    if (rive.RuntimeLoader) {
+      if (rive.RuntimeLoader.setWasmUrl) rive.RuntimeLoader.setWasmUrl(CDN + "rive.wasm");
+      if (rive.RuntimeLoader.setWasmFallbackUrl) rive.RuntimeLoader.setWasmFallbackUrl(CDN + "rive_fallback.wasm");
+      if (rive.RuntimeLoader.setWasmThreadsUrl) rive.RuntimeLoader.setWasmThreadsUrl(CDN + "rive_threads.wasm");
+    }
+  } catch (e) {}
+
+  setTimeout(function () {
+    if (!loaded) fail("The game is taking too long to start. Check your network connection and reload.");
+  }, 18000);
+
+  try {
+    var file = new rive.RiveFile({ src: gameBlob, enableGPUCanvas: true });
+    file.init().then(function () {
+      var r = new rive.Rive({
+        riveFile: file,
+        canvas: canvas,
+        autoplay: true,
+        autoBind: true,
+        enableGPUCanvas: true,
+        enableMultiTouch: true,
+        stateMachine: "GameShellSM",
+        layout: new rive.Layout({ fit: (rive.Fit && rive.Fit.Layout) || "layout", alignment: rive.Alignment.Center }),
+        focusOptions: { allowFocusInterrupt: true },
+        onLoad: function () {
+          loaded = true;
+          performance.mark("noel-ready"); window.__noelReady = true; URL.revokeObjectURL(gameBlob);
+          r.resizeDrawingSurfaceToCanvas();
+          canvas.focus({ preventScroll: true });
+        },
+        onLoadError: function (e) {
+          fail("The game failed to load inside Rive" + (e && e.message ? ": " + e.message : "."));
+        }
+      });
+      window.__noel = r;
+      window.__noelReady = false;
+      window.addEventListener("resize", function () { r.resizeDrawingSurfaceToCanvas(); });
+      canvas.addEventListener("pointerdown", function () { canvas.focus({ preventScroll: true }); });
+    }).catch(function (e) {
+      fail("The game engine could not initialize" + (e && e && e.message ? ": " + e.message : "."));
+    });
+  } catch (e) {
+    fail("The game failed to start" + (e && e.message ? ": " + e.message : "."));
+  }
+}
+const gate=document.querySelector("#gate"), form=document.querySelector("#unlock"), pw=document.querySelector("#pw"), feedback=document.querySelector("#feedback"), button=form.querySelector("button");
+let sealed;
+function loadEngine(){return new Promise((resolve,reject)=>{const s=document.createElement("script");s.crossOrigin="anonymous";s.src="https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.55.1/rive.js";s.onload=resolve;s.onerror=reject;document.head.append(s);});}
+form.addEventListener("submit", async (event)=>{
+  event.preventDefault();const password=pw.value.trim();pw.value="";button.disabled=true;feedback.textContent="Unlocking the game…";
+  let stage="download";
+  try {
+    if(!sealed){const response=await fetch("./review.enc");if(!response.ok)throw Error();sealed=new Uint8Array(await response.arrayBuffer());}
+    stage="password";
+    const raw=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
+    const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:sealed.slice(0,16),iterations:600000,hash:"SHA-256"},raw,{name:"AES-GCM",length:256},false,["decrypt"]);
+    const result=await crypto.subtle.decrypt({name:"AES-GCM",iv:sealed.slice(16,28)},key,sealed.subarray(28));
+    stage="runtime";if(!window.rive)await loadEngine();gate.hidden=true;
+    startGame(URL.createObjectURL(new Blob([result],{type:"application/octet-stream"})));
+  } catch(e) {feedback.textContent=stage==="password"?"That password didn’t unlock the game. Try again.":"The preview could not load. Check your connection and try again.";pw.focus();}
+  finally {button.disabled=false;}
+});
+</script>
+</body>
+</html>
+
